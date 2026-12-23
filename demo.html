@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0e0806">
+<title>Mii-Music · Interactive demo</title>
+<meta name="description" content="Try the DJ and karaoke request app: send a request on the phone, then run the night from the DJ panel.">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--or:#ff7a2b;--or2:#ffab6b;--line:#5a2f18;--txt:#fff4ea;--mut:#c4ac9c;--green:#5fe04a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Rubik',system-ui,sans-serif;color:var(--txt);line-height:1.45;background:radial-gradient(80% 460px at 50% 0,#33190c,transparent),#0e0806;min-height:100vh}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
+:focus-visible{outline:2px solid var(--or2);outline-offset:3px}
+.wrap{max-width:1120px;margin:0 auto;padding:26px 20px 40px}
+header{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:flex-end;margin-bottom:18px}
+h1{font-size:clamp(1.5rem,4vw,2.1rem);line-height:1.15}
+header p{color:var(--mut);max-width:56ch;margin-top:.35rem}
+.acts{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap}
+.btn{min-height:44px;padding:.5rem 1.1rem;border:1.5px solid var(--line);border-radius:99px;font-weight:500}
+.btn:hover{border-color:var(--or)}
+.btn.main{background:var(--or);border-color:var(--or);color:#1a0b04;font-weight:600}
+.steps{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:22px}
+.steps li{display:flex;gap:.65rem;border:1px solid var(--line);border-radius:14px;padding:.7rem .85rem;background:#1a0f0a;font-size:.88rem;color:var(--mut)}
+.steps b{display:block;color:var(--txt);font-weight:600;font-size:.95rem}
+.steps i{font-style:normal;flex:0 0 24px;height:24px;border-radius:50%;border:1.5px solid var(--or);color:var(--or2);display:grid;place-items:center;font-size:.8rem;font-weight:600}
+.steps .done i{background:var(--green);border-color:var(--green);color:#0c2407}
+.steps .done{border-color:#2f6b27}
+.tabs{display:none}
+.stage{display:grid;grid-template-columns:390px 1fr;gap:26px;align-items:start}
+.pane h2{font-size:1rem;font-weight:600;margin-bottom:.6rem}
+.pane h2 span{color:var(--mut);font-weight:400}
+iframe{display:block;width:100%;height:100%;border:0;background:#0d0800}
+.phone{height:780px;border:9px solid #2a1c15;border-radius:42px;overflow:hidden;box-shadow:0 0 0 1px #6b4028,0 24px 60px #000a}
+.desk{height:780px;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 24px 60px #000a}
+.err{border:1px solid #ff4038;border-radius:14px;padding:1rem;color:#ffb3ae}
+footer{margin-top:22px;color:var(--mut);font-size:.88rem}
+[hidden]{display:none!important}
+@media(max-width:940px){
+ .wrap{padding:18px 12px 28px}
+ .acts{margin-left:0}
+ .steps{grid-template-columns:1fr 1fr}
+ .tabs{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:12px;background:#150b07}
+ .tabs button{min-height:46px;border-radius:10px;font-weight:600;color:var(--mut)}
+ .tabs [aria-pressed=true]{background:var(--or);color:#1a0b04}
+ .tabs .new::after{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--green);margin-left:.5rem}
+ .stage{grid-template-columns:1fr}
+ .pane h2{display:none}
+ .stage[data-view=fan] .dj,.stage[data-view=dj] .fan{display:none}
+ .phone,.desk{height:78vh;border-radius:18px;border-width:1px;max-width:none}
+}
+@media(max-width:480px){.steps span{display:none}.steps li{align-items:center}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Run the request queue yourself</h1>
+      <p>Send a song from the phone, then approve it as the DJ. It's the real app on made-up data, so nothing here reaches a live event.</p>
+    </div>
+    <div class="acts">
+      <button class="btn main" id="crowd">Add a crowd request</button>
+      <button class="btn" id="reset">Start again</button>
+    </div>
+  </header>
+  <ol class="steps" id="steps">
+    <li data-k="sent"><i>1</i><div><b>Send a request</b><span>Pick Song or Karaoke on the phone</span></div></li>
+    <li data-k="approved"><i>2</i><div><b>Approve it</b><span>Press ✓ on the DJ panel</span></div></li>
+    <li data-k="playing"><i>3</i><div><b>Play it</b><span>Press ▶, then open Display</span></div></li>
+    <li data-k="closed"><i>4</i><div><b>Close requests</b><span>Flip the switch and watch the phone</span></div></li>
+  </ol>
+  <div class="tabs"><button id="t-fan" aria-pressed="true">Phone</button><button id="t-dj" aria-pressed="false">DJ panel</button></div>
+  <div class="err" id="err" hidden></div>
+  <div class="stage" id="stage" data-view="fan">
+    <section class="pane fan"><h2>The crowd's phone <span>after scanning the QR code</span></h2><div class="phone"><iframe id="fan" title="Fan request page demo"></iframe></div></section>
+    <section class="pane dj"><h2>The DJ's panel <span>on a laptop or tablet</span></h2><div class="desk"><iframe id="dj" title="DJ admin panel demo"></iframe></div></section>
+  </div>
+  <footer>Song suggestions and track details come from live music databases. Spotify is switched off in the demo.</footer>
+</div>
+<script>
+// Loads the real index.html and admin.html, but swaps the Supabase library for
+// an in-memory stand-in. If the swap can't be made, the demo refuses to load.
+var $ = function(id) { return document.getElementById(id); };
+var db, subs, nextId, gen = 0;
+
+function nextFriday() {
+  var d = new Date(); d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7 || 7));
+  var n = d.getDate(), s = n % 10 === 1 && n !== 11 ? 'ST' : n % 10 === 2 && n !== 12 ? 'ND' : n % 10 === 3 && n !== 13 ? 'RD' : 'TH';
+  return 'FRIDAY ' + n + s + ' ' + d.toLocaleString('en-GB', { month: 'long' }).toUpperCase();
+}
+function seed() {
+  var now = Date.now();
+  var row = function(id, song, artist, who, type, status, mins, performer) {
+    return { id: id, song: song, artist: artist, fan_name: who, type: type, status: status, performer: performer || null, created_at: new Date(now - mins * 60000).toISOString() };
+  };
+  subs = []; nextId = 6;
+  db = {
+    settings: [
+      { key: 'requests_live', value: 'true' },
+      { key: 'announcement', value: '🎉 FRIDAY NIGHT PARTY!\n🎤 KARAOKE\n🪩 DISCO\n🎱 BINGO\n📅 ' + nextFriday() + '\nGet your requests in early!' },
+      { key: 'ticker', value: '🎟️ Membership is available, ask at the bar\n🍺 Drinks offers on tonight' }
+    ],
+    requests: [
+      row(1, 'Dancing Queen', 'ABBA', 'Priya', 'music', 'played', 24),
+      row(2, 'September', 'Earth, Wind & Fire', 'Marcus', 'music', 'playing', 17),
+      row(3, 'Mr. Brightside', 'The Killers', 'Jess', 'music', 'approved', 12),
+      row(4, 'Valerie', 'Amy Winehouse', 'Tom', 'karaoke', 'approved', 8, 'Tom & Beth'),
+      row(5, 'Sweet Caroline', 'Neil Diamond', 'Aisha', 'music', 'pending', 2)
+    ]
+  };
+}
+var crowd = [['I Wanna Dance with Somebody', 'Whitney Houston', 'Leah', 'music'], ['Livin\' on a Prayer', 'Bon Jovi', 'Dave', 'karaoke'], ['Wannabe', 'Spice Girls', 'Hannah', 'karaoke'], ['Uptown Funk', 'Mark Ronson', 'Sam', 'music'], ['Take On Me', 'a-ha', 'Ollie', 'music'], ['Angels', 'Robbie Williams', 'Nina', 'karaoke']], crowdI = 0;
+
+function emit(table, type, row) {
+  subs.slice().forEach(function(s) {
+    if (s.table !== table) return;
+    var f = s.filter && s.filter.match(/^(\w+)=eq\.(.*)$/);
+    if (f && String(row[f[1]]) !== f[2]) return;
+    var mine = gen;
+    setTimeout(function() { if (mine === gen) s.cb({ eventType: type, new: Object.assign({}, row), old: {} }); }, 60);
+  });
+}
+function tickStep(k) {
+  var li = document.querySelector('[data-k=' + k + ']');
+  if (li.classList.contains('done')) return;
+  li.classList.add('done'); li.querySelector('i').textContent = '✓';
+}
+function addRequest(r) {
+  var row = Object.assign({ id: nextId++, created_at: new Date().toISOString() }, r);
+  db.requests.push(row); emit('requests', 'INSERT', row);
+  if ($('stage').dataset.view === 'fan') $('t-dj').classList.add('new');
+}
+// The parts of the Supabase client that the two pages use
+function demoClient() {
+  function query(table) {
+    var op = 'select', data, filters = [], order, single = false;
+    function run() {
+      var rows = db[table].filter(function(r) { return filters.every(function(f) { return r[f[0]] === f[1]; }); });
+      if (op === 'insert') { data.forEach(function(d) { addRequest(Object.assign({}, d)); tickStep('sent'); }); return { data: null, error: null }; }
+      if (op === 'update') {
+        rows.forEach(function(r) {
+          var was = r.status;
+          Object.assign(r, data); emit(table, 'UPDATE', r);
+          if (data.status === 'approved' && was === 'pending') tickStep('approved');
+          if (data.status === 'playing') tickStep('playing');
+        });
+        return { data: null, error: null };
+      }
+      if (op === 'upsert') {
+        var ex = db[table].find(function(r) { return r.key === data.key; });
+        if (ex) ex.value = data.value; else db[table].push(ex = { key: data.key, value: data.value });
+        emit(table, 'UPDATE', ex);
+        if (data.key === 'requests_live' && data.value === 'false') {
+          tickStep('closed');
+          $('fan').contentWindow.show('screen-landing'); // so the change is easy to see
+        }
+        return { data: null, error: null };
+      }
+      rows = rows.map(function(r) { return Object.assign({}, r); });
+      if (order) rows.sort(function(a, b) { return (a[order[0]] < b[order[0]] ? -1 : 1) * (order[1] ? 1 : -1); });
+      return { data: single ? rows[0] || null : rows, error: null };
+    }
+    var q = {
+      select: function() { return q; },
+      insert: function(d) { op = 'insert'; data = d; return q; },
+      update: function(d) { op = 'update'; data = d; return q; },
+      upsert: function(d) { op = 'upsert'; data = d; return q; },
+      eq: function(k, v) { filters.push([k, v]); return q; },
+      order: function(k, o) { order = [k, !o || o.ascending !== false]; return q; },
+      single: function() { single = true; return q; },
+      maybeSingle: function() { single = true; return q; },
+      then: function(ok, no) { return new Promise(function(res) { setTimeout(function() { res(run()); }, 40); }).then(ok, no); }
+    };
+    return q;
+  }
+  return {
+    from: query,
+    channel: function() {
+      var c = {
+        on: function(_, o, cb) { subs.push({ table: o.table, filter: o.filter, cb: cb }); return c; },
+        subscribe: function() { return c; }
+      };
+      return c;
+    }
+  };
+}
+
+var BEFORE = '<script>var supabase={createClient:function(){return parent.demoClient()}};'
+  + '(function(){var m={},s={getItem:function(k){return k in m?m[k]:null},setItem:function(k,v){m[k]=String(v)},removeItem:function(k){delete m[k]}};'
+  + 'Object.defineProperty(window,"sessionStorage",{value:s})})();<\/script>';
+var AFTER_DJ = '<script>FAN_URL_BASE=' + JSON.stringify(location.origin + location.pathname) + ';fanURL=function(){return FAN_URL_BASE};sync();'
+  + 'spotifyLogin=function(){showToast("Spotify is switched off in the demo")};'
+  + 'openFanPage=function(){showToast("The fan page is on the phone in this demo")};'
+  + 'go("board");setTimeout(function(){requests.forEach(function(r){if(r.type!=="karaoke"&&(r.status==="approved"||r.status==="playing"))searchAndCacheTrack(r)})},300);<\/script>';
+
+async function loadPage(file, frame, after) {
+  var res = await fetch(file, { cache: 'no-cache' });
+  if (!res.ok) throw new Error(file + ' ' + res.status);
+  var html = await res.text(), n = 0;
+  html = html.replace(/<script[^>]*supabase-js[^>]*>\s*<\/script>/g, function() { n++; return BEFORE; });
+  if (n !== 1 || /src=["'][^"']*supabase/.test(html)) throw new Error('Could not switch ' + file + ' to demo data');
+  var i = html.lastIndexOf('</body>');
+  $(frame).srcdoc = html.slice(0, i) + (after || '') + html.slice(i);
+}
+async function start() {
+  gen++; seed();
+  document.querySelectorAll('.steps li').forEach(function(li, i) { li.classList.remove('done'); li.querySelector('i').textContent = i + 1; });
+  $('t-dj').classList.remove('new');
+  try { await Promise.all([loadPage('index.html', 'fan'), loadPage('admin.html', 'dj', AFTER_DJ)]); }
+  catch (e) {
+    console.error(e);
+    $('stage').hidden = true; $('err').hidden = false;
+    $('err').textContent = location.protocol === 'file:' ? 'The demo needs to run from a website. Open the GitHub Pages link instead.' : 'The demo couldn\'t load. Refresh the page to try again.';
+  }
+}
+function view(v) {
+  $('stage').dataset.view = v;
+  $('t-fan').setAttribute('aria-pressed', v === 'fan'); $('t-dj').setAttribute('aria-pressed', v === 'dj');
+  if (v === 'dj') $('t-dj').classList.remove('new');
+}
+$('t-fan').onclick = function() { view('fan'); };
+$('t-dj').onclick = function() { view('dj'); };
+$('reset').onclick = start;
+$('crowd').onclick = function() {
+  var c = crowd[crowdI++ % crowd.length];
+  addRequest({ song: c[0], artist: c[1], fan_name: c[2], type: c[3], status: 'pending', performer: c[3] === 'karaoke' ? c[2] : null });
+};
+start();
+</script>
+</body>
+</html>

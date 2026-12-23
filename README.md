@@ -1,6 +1,24 @@
 # 🎵 Mii-Music — DJ Song Request App
 
+[**Try the interactive demo**](https://miimediatv-source.github.io/dj-request/demo.html) · [Fan page](https://miimediatv-source.github.io/dj-request/)
+
+![A song request going from a phone to the DJ panel, then onto the display screen](screenshots/demo.gif)
+
 A real-time song and karaoke request platform for DJs and live event hosts. Fans scan a QR code, submit requests from their phone, and they appear instantly on the DJ's admin panel — no app download required.
+
+---
+
+## 📸 Screenshots
+
+| Requests open | Song suggestions | Requests closed |
+|---|---|---|
+| ![Fan page with Song and Karaoke buttons](screenshots/fan-open.png) | ![Request form with song suggestions](screenshots/fan-request.png) | ![Fan page when requests are closed](screenshots/fan-closed.png) |
+
+| DJ request board | Announcement and ticker | Display screen |
+|---|---|---|
+| ![Admin request board](screenshots/admin-requests.png) | ![Announcement and scrolling ticker editors](screenshots/admin-messages.png) | ![Now playing and up next](screenshots/admin-display.png) |
+
+The demo and screenshots use made-up requests. The demo runs the real pages but never connects to the live database.
 
 ---
 
@@ -10,7 +28,10 @@ A real-time song and karaoke request platform for DJs and live event hosts. Fans
 - Scan a QR code to open the request page instantly on any phone
 - Choose between **Song Request** or **Karaoke Request**
 - Simple, fast form — song name, artist, and your name
+- Song and artist suggestions as you type
 - Karaoke requests include a performer name field
+- The page updates by itself when requests open or close, with an optional chime
+- Event announcements and a scrolling ticker for offers, membership and news
 - Branded with venue logo and event name
 - Works on any device, any browser — no app needed
 
@@ -19,6 +40,9 @@ A real-time song and karaoke request platform for DJs and live event hosts. Fans
 - **Approval flow** — review every request before it appears on the display screen. Pending requests stay hidden from the audience until you approve them
 - **Track info + cover art** — on approval, automatically searches MusicBrainz for the track and displays album artwork on the request card and display screen
 - **Spotify integration** — connect Spotify to get a one-click button that opens the exact track in Spotify, ready to play or queue manually
+- **Open or close requests** with one switch
+- **Crowd announcement** shown as an event card on the fan page
+- **Scrolling ticker** with your own messages, one per line
 - **Filter requests** by type: All / Pending / Approved / Songs / Karaoke
 - Mark requests as **Now Playing**, **Played**, or **Remove**
 - **QR code generator** — customise with DJ name, event and venue, generate and share instantly
@@ -33,6 +57,7 @@ A real-time song and karaoke request platform for DJs and live event hosts. Fans
 |---|---|
 | **HTML / CSS / JavaScript** | Frontend — no framework, runs in any browser |
 | **Supabase** | Real-time database and live sync across all devices |
+| **iTunes Search API** | Song and artist suggestions — free, no API key required |
 | **MusicBrainz API** | Track search and metadata — free, no API key required |
 | **Cover Art Archive** | Album artwork — free, no API key required |
 | **Spotify Web API (PKCE)** | One-click open in Spotify (see note below) |
@@ -48,6 +73,8 @@ A real-time song and karaoke request platform for DJs and live event hosts. Fans
 |---|---|
 | `index.html` | Fan-facing request page — what fans see when they scan the QR code |
 | `admin.html` | DJ admin panel — request board, QR generator, display screen, Spotify connect |
+| `demo.html` | Interactive demo — runs both pages side by side on made-up data |
+| `screenshots/` | Images used in this README |
 
 ---
 

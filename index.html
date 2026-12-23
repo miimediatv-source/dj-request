@@ -466,6 +466,7 @@ body:has(input:focus) .nav{transform:translateY(110%)}
   var statusKnown = false;
   var currentType = 'music';
   var announcement = '';
+  var tickerText = ''; // extra messages set in admin, one per line
   var params = new URLSearchParams(window.location.search);
   var djName = params.get('dj') || '';
   var eventName = params.get('event') || '';
@@ -536,18 +537,28 @@ body:has(input:focus) .nav{transform:translateY(110%)}
   }
 
   function renderTicker() {
-    var items = parseAnnouncement(announcement).lines;
+    var items = tickerText.split('\n').map(function(l) { return l.trim(); }).filter(Boolean)
+      .concat(parseAnnouncement(announcement).lines);
     items = items.concat(requestsLive ? ['🎵 Requests are open', '🎤 Karaoke requests welcome'] : ['🎵 Requests opening soon']);
     while (items.length < 8) items = items.concat(items);
     var t = $('ticker-inner');
     t.textContent = '';
     items.concat(items).forEach(function(s) { t.append(el('span', '', s)); }); // doubled for a seamless loop
+    t.style.animationDuration = Math.max(20, Math.round(t.scrollWidth / 2 / 50)) + 's'; // same pace however many messages
   }
 
   async function loadAnnouncement() {
     try {
       var res = await sb.from('settings').select('value').eq('key', 'announcement').single();
       updateAnnouncementUI((res.data && res.data.value) || '');
+    } catch(e) {}
+  }
+
+  async function loadTicker() {
+    try {
+      var res = await sb.from('settings').select('value').eq('key', 'ticker').maybeSingle();
+      tickerText = (res.data && res.data.value) || '';
+      renderTicker();
     } catch(e) {}
   }
 
@@ -620,6 +631,11 @@ body:has(input:focus) .nav{transform:translateY(110%)}
       if (p.new) updateAnnouncementUI(p.new.value || '');
     }).subscribe();
 
+  sb.channel('settings-ticker')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'settings', filter: 'key=eq.ticker' }, function(p) {
+      if (p.new) { tickerText = p.new.value || ''; renderTicker(); }
+    }).subscribe();
+
   sb.channel('settings-live')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'settings', filter: 'key=eq.requests_live' }, function(p) {
       if (p.new) setLive(p.new.value === 'true');
@@ -628,7 +644,7 @@ body:has(input:focus) .nav{transform:translateY(110%)}
   // Phones drop the live connection when locked, so re-check on return
   document.addEventListener('visibilitychange', function() {
     if (document.visibilityState !== 'visible') return;
-    checkLiveStatus(); loadAnnouncement(); if (alertOn) keepAwake();
+    checkLiveStatus(); loadAnnouncement(); loadTicker(); if (alertOn) keepAwake();
   });
 
   // ── SCREENS ───────────────────────────────────────────────
@@ -710,6 +726,7 @@ body:has(input:focus) .nav{transform:translateY(110%)}
   renderTicker();
   checkLiveStatus();
   loadAnnouncement();
+  loadTicker();
 </script>
 </body>
 </html>

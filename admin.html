@@ -196,6 +196,13 @@
   .fullscreen-btn:hover { border-color: #ff6b35; color: #ff6b35; background: #2a1800; }
   .display-hint { font-size: .68rem; color: #8885a0; text-align: center; margin-top: .75rem; }
 
+  .crowd-tools { margin-bottom: 1.25rem; }
+  .crowd-tools summary { border: 2px solid #ff6b35; background: #1a0f00; color: #ff6b35; font-family: 'Oswald', sans-serif; font-size: .9rem; letter-spacing: 1px; padding: .75rem 1rem; cursor: pointer; }
+  .crowd-tools[open] summary { margin-bottom: 1rem; }
+  .ticker-presets { display: flex; flex-wrap: wrap; gap: .4rem; margin: .5rem 0 .6rem; }
+  .ticker-presets button { background: #1a0f00; border: 1px solid #3a2010; color: #c4a882; font-family: 'Oswald', sans-serif; font-size: .78rem; letter-spacing: .5px; padding: .4rem .7rem; cursor: pointer; }
+  .ticker-presets button:hover { border-color: #ff6b35; color: #ff6b35; }
+
   .toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: #1a0f00; border: 2px solid #ff6b35; border-radius: 0; padding: .6rem 1.25rem; font-size: .78rem; color: #ff6b35; font-family: 'Oswald', sans-serif; letter-spacing: 1px; text-transform: uppercase; z-index: 999; opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; max-width: 90vw; box-shadow: 0 0 20px rgba(255,107,53,.3); }
   .toast.show { opacity: 1; }
 </style>
@@ -264,6 +271,8 @@
     <button class="spotify-btn" id="spotify-connect-btn" onclick="spotifyLogin()">Connect Spotify</button>
   </div>
 
+  <details class="crowd-tools">
+  <summary>📢 Announcement and ticker</summary>
   <!-- Announcement editor -->
   <div class="announce-box">
     <div class="announce-header">
@@ -277,6 +286,26 @@
     </div>
     <div class="announce-preview" id="announce-preview">No announcement showing</div>
   </div>
+
+  <!-- Ticker editor -->
+  <div class="announce-box">
+    <div class="announce-header">
+      <span class="announce-title">📜 Scrolling Ticker</span>
+      <span class="announce-live-badge" id="ticker-live-badge">● Live to crowd</span>
+    </div>
+    <textarea class="announce-input" id="ticker-input" rows="4" placeholder="One message per line, e.g.&#10;🎟️ Membership is available, ask at the bar&#10;🍺 Drinks offers on tonight"></textarea>
+    <div class="ticker-presets">
+      <button onclick="addTickerLine('🎟️ Membership is available, ask at the bar')">+ Membership</button>
+      <button onclick="addTickerLine('🍺 Drinks offer: ')">+ Drinks offer</button>
+      <button onclick="addTickerLine('📅 Coming up: ')">+ Event</button>
+    </div>
+    <div class="announce-actions">
+      <button class="announce-save" onclick="saveTicker()">Update ticker</button>
+      <button class="announce-clear" onclick="clearTicker()">Clear</button>
+    </div>
+    <div class="announce-preview" id="ticker-preview">No ticker messages showing</div>
+  </div>
+  </details>
 
     <div class="legend">
     <div class="legend-item"><div class="legend-dot ld-pending"></div>Awaiting approval</div>
@@ -576,6 +605,56 @@ function updateAnnounceBadge(txt) {
   }
 }
 
+// ── TICKER ────────────────────────────────────────────────────
+// Saved as one settings row; each line is its own message on the fan page
+function tickerLines(txt) {
+  return (txt || '').split('\n').map(function(l) { return l.trim(); }).filter(Boolean);
+}
+
+async function loadTicker() {
+  var res = await sb.from('settings').select('value').eq('key', 'ticker').maybeSingle();
+  var txt = (res.data && res.data.value) || '';
+  document.getElementById('ticker-input').value = txt;
+  updateTickerBadge(txt);
+}
+
+function addTickerLine(line) {
+  var box = document.getElementById('ticker-input');
+  var cur = box.value.replace(/\s+$/, '');
+  box.value = (cur ? cur + '\n' : '') + line;
+  box.focus();
+  box.setSelectionRange(box.value.length, box.value.length);
+}
+
+async function writeTicker(txt) {
+  var res = await sb.from('settings').upsert({ key: 'ticker', value: txt });
+  if (res.error) {
+    console.error('Ticker save error:', res.error);
+    showToast('⚠️ Ticker not saved: ' + res.error.message);
+    return false;
+  }
+  updateTickerBadge(txt);
+  return true;
+}
+
+async function saveTicker() {
+  var txt = tickerLines(document.getElementById('ticker-input').value).join('\n');
+  if (await writeTicker(txt)) showToast(txt ? '📜 Ticker updated' : '📜 Ticker cleared');
+}
+
+async function clearTicker() {
+  if (await writeTicker('')) {
+    document.getElementById('ticker-input').value = '';
+    showToast('📜 Ticker cleared');
+  }
+}
+
+function updateTickerBadge(txt) {
+  var n = tickerLines(txt).length;
+  document.getElementById('ticker-live-badge').classList.toggle('show', n > 0);
+  document.getElementById('ticker-preview').textContent = n ? n + ' message' + (n > 1 ? 's' : '') + ' scrolling on the fan page' : 'No ticker messages showing';
+}
+
 // ── LIVE STATUS ───────────────────────────────────────────────
 var isLive = false;
 
@@ -849,7 +928,7 @@ function openFullscreen() {
       +'</div></div>'
     : '<div style="font-size:2vw;color:#6b6880;font-style:italic">Nothing playing yet</div>';
   var qHtml = queue.slice(0,6).map(function(r,i){
-    var sub=(r.artist?esc(r.artist)+' · ':'')+(r.type==='karaoke'&&r.performer?'Performer: '+esc(r.performer):'from '+(r.fan_name||'Anonymous'));
+    var sub=(r.artist?esc(r.artist)+' · ':'')+(r.type==='karaoke'&&r.performer?'Performer: '+esc(r.performer):'from '+esc(r.fan_name||'Anonymous'));
     var qArt = spotifyCache[r.id] && spotifyCache[r.id].coverUrl ? spotifyCache[r.id].coverUrl : '';
     return '<div style="display:flex;gap:1rem;align-items:center;background:#0e0e1a;border:1px solid #1a1a2e;border-radius:8px;padding:.75rem 1.25rem;margin-bottom:.5rem">'
       +'<div style="font-family:\'Bebas Neue\',sans-serif;font-size:1.6rem;color:#6b6880;min-width:24px">'+(i+1)+'</div>'
@@ -909,7 +988,7 @@ function showToast(msg) {
 async function init() {
   await checkSpotifyCallback();
   sync();
-  await Promise.all([loadRequests(), loadLiveStatus(), loadAnnouncement()]);
+  await Promise.all([loadRequests(), loadLiveStatus(), loadAnnouncement(), loadTicker()]);
   initRealtime();
   setInterval(loadRequests, 60000);
   setInterval(loadLiveStatus, 30000); // keep live status in sync
