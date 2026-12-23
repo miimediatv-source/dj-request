@@ -102,6 +102,7 @@ body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradi
 .form-badge.karaoke{border-color:#ff1493;color:#ff1493}
 
 .field{margin-bottom:1.25rem;animation:slideUp .4s ease both}
+.field:focus-within{position:relative;z-index:10}
 .field:nth-child(2){animation-delay:.05s}
 .field:nth-child(3){animation-delay:.1s}
 .field:nth-child(4){animation-delay:.15s}
@@ -261,7 +262,8 @@ input.karaoke-focus:focus{border-color:#ff1493;box-shadow:0 0 10px rgba(255,20,1
 </div>
 
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
 
   // ── AUTOCOMPLETE ──────────────────────────────────────────
   var acTimer = null;
@@ -292,15 +294,16 @@ input.karaoke-focus:focus{border-color:#ff1493;box-shadow:0 0 10px rgba(255,20,1
   async function acFetchSong(val) {
     var dd = document.getElementById('ac-song');
     try {
-      // Deezer API — has proper CORS headers, works from any browser, no key needed
-      var url = 'https://api.deezer.com/search?q=' + encodeURIComponent(val) + '&limit=8&output=json';
+      // iTunes Search API — no key needed
+      var url = 'https://itunes.apple.com/search?term=' + encodeURIComponent(val) + '&media=music&entity=song&country=GB&limit=8';
       var res = await fetch(url);
       if (!res.ok) { dd.style.display = 'none'; return; }
       var data = await res.json();
-      var results = data.data || [];
+      if (document.getElementById('f-song').value !== val) return; // user has typed on since
+      var results = data.results || [];
       var seen = {};
       acSongResults = results.filter(function(r) {
-        var key = (r.title + r.artist.name).toLowerCase();
+        var key = (r.trackName + r.artistName).toLowerCase();
         if (seen[key]) return false;
         seen[key] = true;
         return true;
@@ -309,10 +312,10 @@ input.karaoke-focus:focus{border-color:#ff1493;box-shadow:0 0 10px rgba(255,20,1
       if (!acSongResults.length) { dd.style.display = 'none'; return; }
       dd.innerHTML = acSongResults.map(function(r, i) {
         return '<div class="ac-item" onmousedown="acPickSong(' + i + ')">'
-          + '<img class="ac-art" src="' + r.album.cover_small + '" alt="">'
+          + '<img class="ac-art" src="' + esc(r.artworkUrl60) + '" alt="">'
           + '<div class="ac-info">'
-          + '<div class="ac-title">' + esc(r.title) + '</div>'
-          + '<div class="ac-sub">' + esc(r.artist.name) + ' · ' + esc(r.album.title) + '</div>'
+          + '<div class="ac-title">' + esc(r.trackName) + '</div>'
+          + '<div class="ac-sub">' + esc(r.artistName) + ' · ' + esc(r.collectionName) + '</div>'
           + '</div></div>';
       }).join('');
       dd.style.display = 'block';
@@ -325,10 +328,11 @@ input.karaoke-focus:focus{border-color:#ff1493;box-shadow:0 0 10px rgba(255,20,1
   async function acFetchArtist(val) {
     var dd = document.getElementById('ac-artist');
     try {
-      var url = 'https://itunes.apple.com/search?term=' + encodeURIComponent(val) + '&entity=musicArtist&limit=6';
+      var url = 'https://itunes.apple.com/search?term=' + encodeURIComponent(val) + '&entity=musicArtist&country=GB&limit=6';
       var res = await fetch(url);
       if (!res.ok) { dd.style.display = 'none'; return; }
       var data = await res.json();
+      if (document.getElementById('f-artist').value !== val) return; // user has typed on since
       var seen = {};
       acArtistResults = (data.results || []).filter(function(r) {
         if (seen[r.artistName.toLowerCase()]) return false;
@@ -354,9 +358,9 @@ input.karaoke-focus:focus{border-color:#ff1493;box-shadow:0 0 10px rgba(255,20,1
   function acPickSong(idx) {
     var item = acSongResults[idx];
     if (!item) return;
-    document.getElementById('f-song').value = item.title;
-    if (item.artist && item.artist.name && !document.getElementById('f-artist').value.trim()) {
-      document.getElementById('f-artist').value = item.artist.name;
+    document.getElementById('f-song').value = item.trackName;
+    if (item.artistName && !document.getElementById('f-artist').value.trim()) {
+      document.getElementById('f-artist').value = item.artistName;
     }
     document.getElementById('ac-song').style.display = 'none';
   }
@@ -364,7 +368,7 @@ input.karaoke-focus:focus{border-color:#ff1493;box-shadow:0 0 10px rgba(255,20,1
   function acPickArtist(idx) {
     var item = acArtistResults[idx];
     if (!item) return;
-    document.getElementById('f-artist').value = item.name;
+    document.getElementById('f-artist').value = item.artistName;
     document.getElementById('ac-artist').style.display = 'none';
   }
 
